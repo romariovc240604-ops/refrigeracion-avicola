@@ -14,61 +14,100 @@ st.set_page_config(
     page_title="Monitor de Confiabilidad — Refrigeración Avícola",
     page_icon="❄️",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
-# --- ESTILO VISUAL INDUSTRIAL ---
+# --- ESTILO VISUAL INDUSTRIAL + RESPONSIVE MÓVIL ---
 st.markdown(
     """
     <style>
-        .block-container { padding-top: 1.1rem; padding-bottom: 2.2rem; }
+        .block-container { padding-top: 1.0rem; padding-bottom: 2.6rem; max-width: 1280px; }
         .hero-banner {
             background: linear-gradient(135deg, #0f172a 0%, #1e293b 58%, #0c4a6e 100%);
             border: 1px solid #334155;
             border-left: 6px solid #38bdf8;
             border-radius: 14px;
-            padding: 18px 22px;
-            margin-bottom: 16px;
+            padding: 16px 20px;
+            margin-bottom: 14px;
         }
-        .hero-title { font-size: 1.55rem; font-weight: 800; color: #f8fafc; margin: 0; }
-        .hero-sub { font-size: 0.9rem; color: #cbd5e1; margin-top: 4px; }
+        .hero-title { font-size: 1.45rem; font-weight: 800; color: #f8fafc; margin: 0; line-height: 1.25; }
+        .hero-sub { font-size: 0.88rem; color: #cbd5e1; margin-top: 4px; }
         .kpi-card {
             background: #111827;
             border: 1px solid #334155;
             border-top: 4px solid #38bdf8;
             border-radius: 12px;
-            padding: 14px 16px;
+            padding: 12px 14px;
+            margin-bottom: 8px;
         }
         .kpi-ok { border-top-color: #10b981; }
         .kpi-warn { border-top-color: #f59e0b; }
         .kpi-crit { border-top-color: #ef4444; }
-        .kpi-label { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; font-weight: 700; }
-        .kpi-val { font-size: 1.6rem; font-weight: 800; color: #f8fafc; margin: 4px 0; }
-        .kpi-sub { font-size: 0.82rem; color: #cbd5e1; }
+        .kpi-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; font-weight: 700; }
+        .kpi-val { font-size: 1.45rem; font-weight: 800; color: #f8fafc; margin: 2px 0; }
+        .kpi-sub { font-size: 0.8rem; color: #cbd5e1; }
         .alert-card {
             background: #111827;
             border: 1px solid #334155;
             border-left: 5px solid #38bdf8;
             border-radius: 10px;
-            padding: 10px 14px;
-            margin-bottom: 8px;
-            font-size: 0.88rem;
+            padding: 11px 14px;
+            margin-bottom: 10px;
+            font-size: 0.9rem;
         }
-        .alert-crit { border-left-color: #ef4444; background: rgba(239, 68, 68, 0.08); }
-        .alert-warn { border-left-color: #f59e0b; background: rgba(245, 158, 11, 0.08); }
-        .alert-ok { border-left-color: #10b981; background: rgba(16, 185, 129, 0.08); }
+        .alert-crit { border-left-color: #ef4444; background: rgba(239, 68, 68, 0.10); }
+        .alert-warn { border-left-color: #f59e0b; background: rgba(245, 158, 11, 0.10); }
+        .alert-ok { border-left-color: #10b981; background: rgba(16, 185, 129, 0.10); }
         .flow-box {
             background: #0f172a;
             border: 1px dashed #475569;
             border-radius: 12px;
-            padding: 12px 16px;
-            margin: 10px 0 16px 0;
-            font-size: 0.88rem;
+            padding: 12px 14px;
+            margin: 10px 0 14px 0;
+            font-size: 0.86rem;
             color: #e2e8f0;
+            line-height: 1.45;
+        }
+        div[data-testid="stTabs"] [data-baseweb="tab-list"] {
+            flex-wrap: wrap;
+            gap: 4px;
         }
         div[data-testid="stTabs"] button {
             font-weight: 700;
             border-radius: 8px 8px 0 0;
+            padding: 8px 12px;
+            font-size: 0.88rem;
+        }
+        .stButton > button, .stDownloadButton > button {
+            min-height: 46px;
+            font-weight: 700;
+            border-radius: 10px;
+            touch-action: manipulation;
+        }
+        input, textarea, select, [data-baseweb="select"] > div {
+            font-size: 16px !important;
+            min-height: 44px;
+            touch-action: manipulation;
+        }
+        @media (max-width: 768px) {
+            .block-container {
+                padding-left: 0.75rem !important;
+                padding-right: 0.75rem !important;
+                padding-top: 0.65rem !important;
+                padding-bottom: 4.5rem !important;
+            }
+            .hero-banner { padding: 12px 14px; border-radius: 12px; }
+            .hero-title { font-size: 1.15rem; }
+            .hero-sub { font-size: 0.78rem; }
+            .kpi-val { font-size: 1.2rem; }
+            .kpi-card { padding: 10px 12px; }
+            div[data-testid="stTabs"] button {
+                font-size: 0.78rem;
+                padding: 6px 8px;
+            }
+            [data-testid="stHorizontalBlock"] {
+                gap: 0.55rem !important;
+            }
         }
     </style>
     """,
@@ -142,6 +181,11 @@ def obtener_codigos_turno() -> dict:
     return codigos
 
 
+def cols_movil(n_desktop: int = 4):
+    """Divide en columnas compactas para que los inputs no se aplasten en celular."""
+    return st.columns(2 if n_desktop >= 3 else n_desktop)
+
+
 CODIGOS_TURNO = obtener_codigos_turno()
 
 if "rondas" not in st.session_state:
@@ -194,8 +238,8 @@ def firma_canvas(key_id: str):
 
     if st.session_state[state_key]:
         st.success("Firma guardada para el .docx")
-        st.image(st.session_state[state_key], width=200)
-        if st.button("Quitar firma", key=f"del_{key_id}"):
+        st.image(st.session_state[state_key], width=220)
+        if st.button("Quitar firma", key=f"del_{key_id}", use_container_width=True):
             st.session_state[state_key] = None
             st.rerun()
 
@@ -252,45 +296,63 @@ puede_registrar = bool(st.session_state.acceso_ok)
 st.markdown(
     """
     <div class="hero-banner">
-        <div class="hero-title">❄️ Monitor de Confiabilidad — Sala de Refrigeración Avícola</div>
-        <div class="hero-sub">NH₃-Glicol · MOON-TECH LA · Tubos (Inundado) · Placas (PHE) · SRMTEC &amp; Friopacking · Bitácora por Turno</div>
+        <div class="hero-title">❄️ Monitor de Confiabilidad — Sala de Frío</div>
+        <div class="hero-sub">NH₃-Glicol · MOON-TECH LA · Tubos · Placas · SRMTEC · Bitácora Móvil</div>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
 if not puede_registrar:
-    st.warning("Ingresa el código PIN de tu turno en la barra lateral para habilitar el guardado de rondas.")
+    with st.expander("🔐 Habilitar registro por PIN (acceso rápido en celular)", expanded=True):
+        e1, e2 = st.columns([2, 1])
+        turno_rapido = e1.selectbox("Turno", list(CODIGOS_TURNO.keys()), key="turno_rapido")
+        pin_rapido = e2.text_input("PIN", type="password", max_chars=8, key="pin_rapido")
+        if st.button("Desbloquear turno", use_container_width=True):
+            if pin_rapido.strip() == CODIGOS_TURNO[turno_rapido]:
+                st.session_state.acceso_ok = True
+                st.session_state.turno_autorizado = turno_rapido
+                st.rerun()
+            else:
+                st.error("PIN incorrecto")
+else:
+    st.success(f"Turno habilitado: **{st.session_state.turno_autorizado}**")
 
 # --- PESTAÑAS ---
 tab_resumen, tab_moontech, tab_tubos, tab_placas, tab_packing, tab_firmas, tab_glos = st.tabs([
-    "📊 Resumen & Reporte",
-    "⚙️ MOON-TECH LA",
-    "🧪 Tubos (Inundado)",
-    "🧊 Placas (PHE)",
-    "📦 SRMTEC & Glicol",
-    "✍️ Firmas de Cierre",
-    "📚 Glosario Práctico",
+    "📊 Resumen",
+    "⚙️ MOON-TECH",
+    "🧪 Tubos",
+    "🧊 Placas",
+    "📦 Glicol",
+    "✍️ Firmas",
+    "📚 Glosario",
 ])
 
 with tab_moontech:
     st.subheader("MOON-TECH LA (SIMATIC HMI)")
-    c1, c2, c3, c4 = st.columns(4)
+    c1, c2 = cols_movil(4)
     mt_modo = c1.selectbox("Modo de control", ["Auto", "Manual", "Local"])
     mt_psuc_sp = c2.number_input("P_Suc_SP (bar)", value=3.20, step=0.05)
+
+    c3, c4 = cols_movil(4)
     mt_psuc = c3.number_input("Front P_Suc (bar)", value=3.25, step=0.05)
     mt_pdis = c4.number_input("P_Discharge (bar)", value=10.73, step=0.10)
 
-    c5, c6, c7, c8 = st.columns(4)
+    c5, c6 = cols_movil(4)
     mt_poil = c5.number_input("P_Oil (bar)", value=14.25, step=0.10)
     mt_oil_dif = c6.number_input("Oil/Exh Dif (bar)", value=3.53, step=0.05)
+
+    c7, c8 = cols_movil(4)
     mt_loc = c7.number_input("Location / Carga (%)", value=77.5, step=0.5)
     mt_toil = c8.number_input("T_Oil (°C)", value=39.2, step=0.5)
 
     st.markdown("**Corrientes trifásicas**")
-    i1, i2, i3, i4 = st.columns(4)
+    i1, i2 = cols_movil(2)
     mt_l1 = i1.number_input("Corriente L1 (A)", value=168.0, step=0.5)
     mt_l2 = i2.number_input("Corriente L2 (A)", value=167.5, step=0.5)
+
+    i3, i4 = cols_movil(2)
     mt_l3 = i3.number_input("Corriente L3 (A)", value=167.6, step=0.5)
     mt_curr = round((mt_l1 + mt_l2 + mt_l3) / 3, 2)
     i4.metric("Promedio (A)", f"{mt_curr} A")
@@ -308,15 +370,19 @@ with tab_moontech:
 
 with tab_tubos:
     st.subheader("Intercambiador de Tubos (Inundado)")
-    c1, c2, c3, c4 = st.columns(4)
+    c1, c2 = cols_movil(2)
     tb_dp = c1.number_input("ΔP Agua (bar)", value=1.87, step=0.05)
     tb_pevap = c2.number_input("P_Evap (bar)", value=7.45, step=0.05)
+
+    c3, c4 = cols_movil(2)
     tb_tin = c3.number_input("T_Entrada Agua (°C)", value=8.5, step=0.1)
     tb_tout = c4.number_input("T_Salida Agua (°C)", value=6.2, step=0.1)
 
-    c5, c6, c7, c8 = st.columns(4)
+    c5, c6 = cols_movil(2)
     tb_cmd = c5.number_input("Cmd Retorno (%)", value=79.9, step=0.5)
     tb_fb = c6.number_input("FB Retorno (%)", value=0.7, step=0.5)
+
+    c7, c8 = cols_movil(2)
     tb_pump = c7.number_input("Bomba 1# (A)", value=0.0, step=0.1)
     tb_pump_state = c8.selectbox("Estado Bomba 1#", ["Detenida", "Marcha", "Arrastre/Falla"])
 
@@ -332,15 +398,16 @@ with tab_tubos:
 
 with tab_placas:
     st.subheader("Intercambiador de Placas (PHE)")
-    c1, c2, c3, c4 = st.columns(4)
+    c1, c2 = cols_movil(2)
     pl_tin = c1.number_input("T_Entrada PHE (°C)", value=4.8, step=0.1)
     pl_tout = c2.number_input("T_Salida PHE (°C)", value=1.2, step=0.1)
+
+    c3, c4 = cols_movil(2)
     pl_sp = c3.number_input("SP Salida (°C)", value=1.5, step=0.1)
     pl_lvl = c4.number_input("Nivel Separador (%)", value=48.2, step=0.5)
 
-    c5, c6 = st.columns(2)
-    pl_pret = c5.number_input("P_Retorno (bar)", value=3.25, step=0.05)
-    pl_obs = c6.text_input("Observación PHE", value="Antecedente: congelamiento previo por succión ~3 bar sin ajuste de SP.")
+    pl_pret = st.number_input("P_Retorno (bar)", value=3.25, step=0.05)
+    pl_obs = st.text_input("Observación PHE", value="Antecedente: congelamiento previo por succión ~3 bar sin ajuste de SP.")
     pl_crit = pl_tout <= 1.2
     st.markdown(
         f'<div class="alert-card {"alert-crit" if pl_crit else "alert-ok"}">'
@@ -352,15 +419,19 @@ with tab_placas:
 
 with tab_packing:
     st.subheader("SRMTEC & Circuito de Glicol Friopacking")
-    c1, c2, c3, c4 = st.columns(4)
+    c1, c2 = cols_movil(2)
     pk_curr = c1.number_input("SRMTEC Current (A)", value=105.1, step=0.5)
     pk_out = c2.number_input("SRMTEC Out_Tem (°C)", value=-6.1, step=0.1)
+
+    c3, c4 = cols_movil(2)
     pk_nh3 = c3.number_input("NH₃ Descarga (bar)", value=9.9, step=0.1)
     pk_alarm = c4.selectbox("Alarma Aceite Bomba 1 (Arrastre)", ["Sí (no confirmada en campo)", "No"])
 
-    c5, c6, c7, c8 = st.columns(4)
+    c5, c6 = cols_movil(2)
     gly_usr_bar = c5.number_input("Glicol Usr (bar)", value=2.5, step=0.1)
     gly_usr_hz = c6.number_input("Glicol Usr (Hz)", value=46.8, step=0.1)
+
+    c7, c8 = cols_movil(2)
     gly_int_bar = c7.number_input("Glicol Int (bar)", value=0.7, step=0.1)
     gly_int_hz = c8.number_input("Glicol Int (Hz)", value=60.1, step=0.1)
 
@@ -376,26 +447,25 @@ with tab_packing:
     )
 
 with tab_firmas:
-    st.subheader("✍️ Firmas Táctiles / Mouse de Cierre de Turno")
-    st.caption("En laptop usa el mouse; en celular dibuja con el dedo y pulsa 'Guardar firma'.")
+    st.subheader("✍️ Firmas Táctiles de Cierre de Turno")
+    st.caption("Dibuja con el dedo en el lienzo; si el dedo se sale, usa el respaldo PNG.")
 
-    f1, f2, f3 = st.columns(3)
-    with f1:
-        st.markdown("**1. Frigorista de Turno**")
-        frigo_nom = st.text_input("Nombre", key="frigo_nom")
-        frigo_hora = st.text_input("Hora", key="frigo_hora", value=datetime.now().strftime("%H:%M"))
+    with st.expander("1. Frigorista de Turno", expanded=True):
+        f1a, f1b = st.columns(2)
+        frigo_nom = f1a.text_input("Nombre", key="frigo_nom")
+        frigo_hora = f1b.text_input("Hora", key="frigo_hora", value=datetime.now().strftime("%H:%M"))
         frigo_img = firma_canvas("frigorista")
 
-    with f2:
-        st.markdown("**2. Frigorista Senior**")
-        senior_nom = st.text_input("Nombre", key="senior_nom")
-        senior_hora = st.text_input("Hora", key="senior_hora", value="")
+    with st.expander("2. Frigorista Senior", expanded=False):
+        f2a, f2b = st.columns(2)
+        senior_nom = f2a.text_input("Nombre", key="senior_nom")
+        senior_hora = f2b.text_input("Hora", key="senior_hora", value="")
         senior_img = firma_canvas("senior")
 
-    with f3:
-        st.markdown("**3. Supervisor**")
-        sup_nom = st.text_input("Nombre", key="sup_nom")
-        sup_hora = st.text_input("Hora", key="sup_hora", value="")
+    with st.expander("3. Supervisor", expanded=False):
+        f3a, f3b = st.columns(2)
+        sup_nom = f3a.text_input("Nombre", key="sup_nom")
+        sup_hora = f3b.text_input("Hora", key="sup_hora", value="")
         sup_img = firma_canvas("supervisor")
 
     conformidad_turno = st.checkbox(
@@ -476,7 +546,7 @@ def generar_informe_refrigeracion_docx(nombre_turno: str, datos: dict, reporte: 
 
 
 with tab_resumen:
-    k1, k2, k3, k4 = st.columns(4)
+    k1, k2 = cols_movil(2)
     k1.markdown(
         f'<div class="kpi-card {"kpi-warn" if mt_warn else "kpi-ok"}"><div class="kpi-label">MOON-TECH LA</div>'
         f'<div class="kpi-val">{mt_curr} A</div><div class="kpi-sub">P_Suc {mt_psuc} bar · {mt_modo}</div></div>',
@@ -487,6 +557,7 @@ with tab_resumen:
         f'<div class="kpi-val">{tb_dp} bar</div><div class="kpi-sub">FB {tb_fb}% vs Cmd {tb_cmd}%</div></div>',
         unsafe_allow_html=True,
     )
+    k3, k4 = cols_movil(2)
     k3.markdown(
         f'<div class="kpi-card {"kpi-crit" if pl_crit else "kpi-ok"}"><div class="kpi-label">Placas (PHE)</div>'
         f'<div class="kpi-val">{pl_tout} °C</div><div class="kpi-sub">SP {pl_sp} °C · Nivel {pl_lvl}%</div></div>',
@@ -499,17 +570,16 @@ with tab_resumen:
     )
 
     st.markdown(
-        f'<div class="flow-box"><b>Sinóptico de Integración:</b> '
-        f"NH₃ Desc {pk_nh3} bar → MOON-TECH ({mt_curr} A, {mt_psuc} bar) → Placas ({pl_tout} °C / SP {pl_sp}) "
-        f"| Tubos (P_Evap {tb_pevap} bar, ΔP {tb_dp} bar) → SRMTEC ({pk_out} °C) &amp; Glicol ({gly_usr_bar} vs {gly_int_bar} bar)</div>",
+        f'<div class="flow-box"><b>Sinóptico:</b> '
+        f"NH₃ {pk_nh3} bar → MOON-TECH ({mt_curr} A, {mt_psuc} bar) → Placas ({pl_tout} °C / SP {pl_sp}) "
+        f"| Tubos ({tb_dp} bar) → SRMTEC ({pk_out} °C) &amp; Glicol ({gly_usr_bar} vs {gly_int_bar} bar)</div>",
         unsafe_allow_html=True,
     )
 
     st.markdown("### 📝 Reporte de Guardia (Hecho → Dato → Acción)")
     st.code(reporte_3_lineas, language="text")
 
-    b1, b2 = st.columns(2)
-    if b1.button("💾 Guardar ronda del turno", use_container_width=True, disabled=not puede_registrar):
+    if st.button("💾 Guardar ronda del turno", use_container_width=True, disabled=not puede_registrar):
         nueva_ronda = {
             "Fecha_Guardado": hora_lectura,
             "Turno": turno_guardia,
@@ -529,7 +599,7 @@ with tab_resumen:
         st.session_state.rondas = guardar_ronda_disco(nueva_ronda).to_dict("records")
         st.toast(f"Ronda guardada en {HISTORIAL_CSV.name}")
 
-    b2.download_button(
+    st.download_button(
         "📥 Descargar informe Word (.docx) con firmas",
         data=generar_informe_refrigeracion_docx(nom_turno, resultados_aud, reporte_3_lineas, firmas_data),
         file_name=f"Informe_Refrigeracion_{date.today()}.docx",
@@ -538,12 +608,9 @@ with tab_resumen:
         use_container_width=True,
     )
 
-    st.markdown("### ✍️ Estado de Firmas del Turno")
-    sf1, sf2, sf3 = st.columns(3)
-    for col, (cargo, nom, hr, img_bytes) in zip([sf1, sf2, sf3], firmas_data):
-        with col:
-            st.markdown(f"**{cargo}**")
-            st.write(f"Nombre: {nom}  |  Hora: {hr}")
+    with st.expander("✍️ Estado de Firmas del Turno", expanded=False):
+        for cargo, nom, hr, img_bytes in firmas_data:
+            st.markdown(f"**{cargo}** — {nom} ({hr})")
             if img_bytes:
                 st.image(img_bytes, width=180)
             else:
@@ -555,8 +622,8 @@ with tab_resumen:
         "Placas (PHE)": [pl_pret, pk_nh3, pl_tout, pl_lvl],
         "SRMTEC": [gly_usr_bar, pk_nh3, pk_out, gly_int_bar * 20],
     }).set_index("Parámetro")
-    st.markdown("### 📈 Comparativa Rápida")
-    st.bar_chart(df_comp, use_container_width=True)
+    with st.expander("📈 Comparativa Rápida", expanded=False):
+        st.bar_chart(df_comp, use_container_width=True)
 
     df_hist = cargar_historial()
     if not df_hist.empty:
@@ -571,6 +638,7 @@ with tab_resumen:
             data=df_vista.to_csv(index=False).encode("utf-8-sig"),
             file_name=f"Bitacora_Refrigeracion_{date.today()}.csv",
             mime="text/csv",
+            use_container_width=True,
         )
 
 with tab_glos:
