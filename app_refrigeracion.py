@@ -1,6 +1,7 @@
 import base64
 from datetime import date, datetime
 from io import BytesIO
+import os
 from pathlib import Path
 import pandas as pd
 from PIL import Image
@@ -118,8 +119,36 @@ def guardar_ronda_disco(fila: dict) -> pd.DataFrame:
     return df
 
 
+def obtener_codigos_turno() -> dict:
+    defaults = {
+        "Turno A (Mañana)": "1010",
+        "Turno B (Tarde)": "2020",
+        "Turno C (Noche)": "3030",
+    }
+    env_map = {
+        "Turno A (Mañana)": os.getenv("PIN_TURNO_A"),
+        "Turno B (Tarde)": os.getenv("PIN_TURNO_B"),
+        "Turno C (Noche)": os.getenv("PIN_TURNO_C"),
+    }
+    codigos = {}
+    for turno, def_pin in defaults.items():
+        pin = env_map.get(turno)
+        if not pin:
+            try:
+                pin = st.secrets["pins"].get(turno)
+            except Exception:
+                pin = None
+        codigos[turno] = str(pin).strip() if pin else def_pin
+    return codigos
+
+
+CODIGOS_TURNO = obtener_codigos_turno()
+
 if "rondas" not in st.session_state:
     st.session_state.rondas = cargar_historial().to_dict("records")
+
+st.session_state.setdefault("acceso_ok", False)
+st.session_state.setdefault("turno_autorizado", "")
 
 # --- COMPONENTE BIDIRECCIONAL DE FIRMA ---
 FIRMA_COMP_DIR = BASE_DIR / "firma_comp"
@@ -177,14 +206,47 @@ def firma_canvas(key_id: str):
 with st.sidebar:
     if LOGO_PATH:
         st.image(str(LOGO_PATH), use_container_width=True)
+
+    st.markdown("### 🔐 Código de Acceso por Turno")
+    turno_acceso = st.selectbox("Turno a habilitar", list(CODIGOS_TURNO.keys()), key="turno_acceso")
+    pin_ingresado = st.text_input("Código PIN", type="password", max_chars=8, key="pin_ingresado")
+
+    b_ing, b_bloq = st.columns(2)
+    if b_ing.button("Ingresar", use_container_width=True):
+        if pin_ingresado.strip() == CODIGOS_TURNO[turno_acceso]:
+            st.session_state.acceso_ok = True
+            st.session_state.turno_autorizado = turno_acceso
+            st.success(f"Habilitado: {turno_acceso}")
+        else:
+            st.session_state.acceso_ok = False
+            st.session_state.turno_autorizado = ""
+            st.error("PIN incorrecto")
+
+    if b_bloq.button("Bloquear", use_container_width=True):
+        st.session_state.acceso_ok = False
+        st.session_state.turno_autorizado = ""
+
+    if st.session_state.acceso_ok:
+        st.caption(f"Sesión activa: **{st.session_state.turno_autorizado}**")
+    else:
+        st.caption("Modo lectura: ingresa PIN para registrar.")
+
+    st.divider()
     st.markdown("### 📋 Control de Guardia")
-    turno_guardia = st.selectbox("Turno", ["Turno A (Mañana)", "Turno B (Tarde)", "Turno C (Noche)"])
+    idx_turno = (
+        list(CODIGOS_TURNO.keys()).index(st.session_state.turno_autorizado)
+        if st.session_state.acceso_ok and st.session_state.turno_autorizado in CODIGOS_TURNO
+        else 0
+    )
+    turno_guardia = st.selectbox("Turno", list(CODIGOS_TURNO.keys()), index=idx_turno)
     nom_turno = st.text_input("Área / Sala", value="Guardia Refrigeración — NH₃/Glicol")
     responsable_registro = st.text_input("Registrado por", value="Frigorista de Turno")
     momento_turno = st.selectbox("Momento del registro", ["Recepción", "Ronda", "Cierre de Turno"])
     hora_lectura = st.text_input("Fecha y hora", value=datetime.now().strftime("%Y-%m-%d %H:%M"))
     st.divider()
     st.caption("Separar siempre fallas activas confirmadas de alarmas de arrastre y discrepancias Cmd/FB.")
+
+puede_registrar = bool(st.session_state.acceso_ok)
 
 # --- BANNER ---
 st.markdown(
@@ -196,6 +258,9 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+if not puede_registrar:
+    st.warning("Ingresa el código PIN de tu turno en la barra lateral para habilitar el guardado de rondas.")
 
 # --- PESTAÑAS ---
 tab_resumen, tab_moontech, tab_tubos, tab_placas, tab_packing, tab_firmas, tab_glos = st.tabs([
@@ -444,7 +509,7 @@ with tab_resumen:
     st.code(reporte_3_lineas, language="text")
 
     b1, b2 = st.columns(2)
-    if b1.button("💾 Guardar ronda del turno", use_container_width=True):
+    if b1.button("💾 Guardar ronda del turno", use_container_width=True, disabled=not puede_registrar):
         nueva_ronda = {
             "Fecha_Guardado": hora_lectura,
             "Turno": turno_guardia,
