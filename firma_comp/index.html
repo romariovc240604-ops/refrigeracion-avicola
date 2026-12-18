@@ -1,0 +1,130 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>
+    body { margin: 0; font-family: sans-serif; background: transparent; }
+    canvas {
+      width: 100%; height: 140px; background: #f8fafc;
+      border: 1.5px solid #475569; border-radius: 8px;
+      touch-action: none; cursor: crosshair; display: block;
+    }
+    .bar { display: flex; gap: 8px; margin-top: 6px; align-items: center; }
+    button {
+      padding: 5px 12px; border-radius: 6px; border: none;
+      font-weight: 700; cursor: pointer; font-size: 13px;
+    }
+    .clear { background: #334155; color: #f8fafc; }
+    .save { background: #0284c7; color: #fff; }
+    .status { font-size: 12px; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <canvas id="pad"></canvas>
+  <div class="bar">
+    <button class="clear" type="button" id="btnClear">Limpiar</button>
+    <button class="save" type="button" id="btnSave">Guardar firma</button>
+    <span class="status" id="status">Listo</span>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("pad");
+    const ctx = canvas.getContext("2d");
+    const statusEl = document.getElementById("status");
+    let drawing = false;
+    let hasStroke = false;
+
+    function sendToStreamlit(value) {
+      window.parent.postMessage({
+        isStreamlitMessage: true,
+        type: "streamlit:setComponentValue",
+        value: value
+      }, "*");
+    }
+
+    function sendReady() {
+      window.parent.postMessage({
+        isStreamlitMessage: true,
+        type: "streamlit:componentReady",
+        apiVersion: 1
+      }, "*");
+      window.parent.postMessage({
+        isStreamlitMessage: true,
+        type: "streamlit:setFrameHeight",
+        height: 192
+      }, "*");
+    }
+
+    function resizePad() {
+      const rect = canvas.getBoundingClientRect();
+      const ratio = window.devicePixelRatio || 1;
+      const prev = hasStroke ? canvas.toDataURL("image/png") : null;
+      canvas.width = Math.max(300, Math.floor(rect.width * ratio));
+      canvas.height = Math.max(120, Math.floor(140 * ratio));
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "#0f172a";
+      if (prev) {
+        const img = new Image();
+        img.onload = () => ctx.drawImage(img, 0, 0, rect.width, 140);
+        img.src = prev;
+      }
+    }
+
+    function pos(e) {
+      const r = canvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      drawing = true;
+      hasStroke = true;
+      const p = pos(e);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      statusEl.textContent = "Firmando...";
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!drawing) return;
+      e.preventDefault();
+      const p = pos(e);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    });
+
+    function stopDraw() { drawing = false; }
+    canvas.addEventListener("pointerup", stopDraw);
+    canvas.addEventListener("pointercancel", stopDraw);
+
+    document.getElementById("btnClear").addEventListener("click", () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      hasStroke = false;
+      statusEl.textContent = "Limpiado";
+      sendToStreamlit("");
+    });
+
+    document.getElementById("btnSave").addEventListener("click", () => {
+      if (!hasStroke) {
+        statusEl.textContent = "Dibuja primero";
+        return;
+      }
+      const dataUrl = canvas.toDataURL("image/png");
+      sendToStreamlit(dataUrl);
+      statusEl.textContent = "Guardada ✓";
+    });
+
+    window.addEventListener("message", (event) => {
+      if (event.data && event.data.type === "streamlit:render") {
+        resizePad();
+      }
+    });
+
+    resizePad();
+    sendReady();
+  </script>
+</body>
+</html>
