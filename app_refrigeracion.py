@@ -189,12 +189,39 @@ def cols_movil(n_desktop: int = 4):
 
 CODIGOS_TURNO = obtener_codigos_turno()
 
-if "rondas" not in st.session_state:
-    st.session_state.rondas = cargar_historial().to_dict("records")
-
 st.session_state.setdefault("acceso_ok", False)
 st.session_state.setdefault("turno_autorizado", "")
 st.session_state.setdefault("ultimo_estado_nube", "")
+
+# --- BANNER ---
+st.markdown(
+    """
+    <div class="hero-banner">
+        <div class="hero-title">❄️ Monitor de Confiabilidad — Sala de Frío</div>
+        <div class="hero-sub">NH₃-Glicol · MOON-TECH LA · Tubos · Placas · SRMTEC · Bitácora Móvil</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+# --- BLOQUEO OBLIGATORIO AL INICIO (SIN VER NI EDITAR SIN PIN) ---
+if not st.session_state.acceso_ok:
+    st.markdown("### 🔐 Acceso obligatorio para ver o editar la ronda")
+    st.caption("Ingresa el PIN de tu turno para habilitar la bitácora, lecturas, firmas y guardado.")
+    c_pin1, c_pin2, c_pin3 = st.columns([2, 1, 1])
+    turno_inicio = c_pin1.selectbox("Turno", list(CODIGOS_TURNO.keys()), key="turno_inicio")
+    pin_inicio = c_pin2.text_input("PIN", type="password", max_chars=8, key="pin_inicio")
+    if c_pin3.button("Entrar", use_container_width=True):
+        if pin_inicio.strip() == CODIGOS_TURNO[turno_inicio]:
+            st.session_state.acceso_ok = True
+            st.session_state.turno_autorizado = turno_inicio
+            st.rerun()
+        else:
+            st.error("PIN incorrecto")
+    st.stop()
+
+if "rondas" not in st.session_state:
+    st.session_state.rondas = cargar_historial().to_dict("records")
 
 # --- COMPONENTE BIDIRECCIONAL DE FIRMA ---
 FIRMA_COMP_DIR = BASE_DIR / "firma_comp"
@@ -253,35 +280,18 @@ with st.sidebar:
     if LOGO_PATH:
         st.image(str(LOGO_PATH), use_container_width=True)
 
-    st.markdown("### 🔐 Código de Acceso por Turno")
-    turno_acceso = st.selectbox("Turno a habilitar", list(CODIGOS_TURNO.keys()), key="turno_acceso")
-    pin_ingresado = st.text_input("Código PIN", type="password", max_chars=8, key="pin_ingresado")
-
-    b_ing, b_bloq = st.columns(2)
-    if b_ing.button("Ingresar", use_container_width=True):
-        if pin_ingresado.strip() == CODIGOS_TURNO[turno_acceso]:
-            st.session_state.acceso_ok = True
-            st.session_state.turno_autorizado = turno_acceso
-            st.success(f"Habilitado: {turno_acceso}")
-        else:
-            st.session_state.acceso_ok = False
-            st.session_state.turno_autorizado = ""
-            st.error("PIN incorrecto")
-
-    if b_bloq.button("Bloquear", use_container_width=True):
+    st.markdown("### 🔐 Sesión Activa")
+    st.success(f"Turno: **{st.session_state.turno_autorizado}**")
+    if st.button("Bloquear sesión", use_container_width=True):
         st.session_state.acceso_ok = False
         st.session_state.turno_autorizado = ""
-
-    if st.session_state.acceso_ok:
-        st.caption(f"Sesión activa: **{st.session_state.turno_autorizado}**")
-    else:
-        st.caption("Modo lectura: ingresa PIN para registrar.")
+        st.rerun()
 
     st.divider()
     st.markdown("### 📋 Control de Guardia")
     idx_turno = (
         list(CODIGOS_TURNO.keys()).index(st.session_state.turno_autorizado)
-        if st.session_state.acceso_ok and st.session_state.turno_autorizado in CODIGOS_TURNO
+        if st.session_state.turno_autorizado in CODIGOS_TURNO
         else 0
     )
     turno_guardia = st.selectbox("Turno", list(CODIGOS_TURNO.keys()), index=idx_turno)
@@ -292,33 +302,7 @@ with st.sidebar:
     st.divider()
     st.caption("Separar siempre fallas activas confirmadas de alarmas de arrastre y discrepancias Cmd/FB.")
 
-puede_registrar = bool(st.session_state.acceso_ok)
-
-# --- BANNER ---
-st.markdown(
-    """
-    <div class="hero-banner">
-        <div class="hero-title">❄️ Monitor de Confiabilidad — Sala de Frío</div>
-        <div class="hero-sub">NH₃-Glicol · MOON-TECH LA · Tubos · Placas · SRMTEC · Bitácora Móvil</div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-if not puede_registrar:
-    with st.expander("🔐 Habilitar registro por PIN (acceso rápido en celular)", expanded=True):
-        e1, e2 = st.columns([2, 1])
-        turno_rapido = e1.selectbox("Turno", list(CODIGOS_TURNO.keys()), key="turno_rapido")
-        pin_rapido = e2.text_input("PIN", type="password", max_chars=8, key="pin_rapido")
-        if st.button("Desbloquear turno", use_container_width=True):
-            if pin_rapido.strip() == CODIGOS_TURNO[turno_rapido]:
-                st.session_state.acceso_ok = True
-                st.session_state.turno_autorizado = turno_rapido
-                st.rerun()
-            else:
-                st.error("PIN incorrecto")
-else:
-    st.success(f"Turno habilitado: **{st.session_state.turno_autorizado}**")
+puede_registrar = True
 
 # --- PESTAÑAS ---
 tab_resumen, tab_moontech, tab_tubos, tab_placas, tab_packing, tab_firmas, tab_glos = st.tabs([
@@ -633,7 +617,7 @@ with tab_resumen:
         st.session_state.ultimo_estado_nube = msg_nube
         if ok_nube:
             st.success(f"Guardado local + nube: {msg_nube}")
-            st.toast(f"Ronda guardada en disco y nube")
+            st.toast("Ronda guardada en disco y nube")
         else:
             st.warning(f"Guardado local OK, nube pendiente: {msg_nube}")
             st.toast(f"Ronda guardada en {HISTORIAL_CSV.name}")
