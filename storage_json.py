@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import json
+import re
 import pandas as pd
 import requests
 import streamlit as st
@@ -33,7 +34,8 @@ def guardar_ronda_json(fila: dict) -> tuple[bool, str]:
         return False, "Falta configurar [supabase] en Secrets."
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-    turno_slug = str(fila.get("Turno", "turno")).replace(" ", "_")
+    turno_raw = str(fila.get("Turno", "turno"))
+    turno_slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", turno_raw).strip("_").lower() or "turno"
     ruta = f"rondas/{stamp}_{turno_slug}.json"
     body = json.dumps({**fila, "guardado_utc": stamp}, ensure_ascii=False).encode("utf-8")
 
