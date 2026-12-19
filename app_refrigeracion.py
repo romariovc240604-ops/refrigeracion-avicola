@@ -9,6 +9,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 from docx import Document
 from docx.shared import Inches
+from storage_json import cargar_rondas_json, diagnosticar_ronda, guardar_ronda_json
 
 st.set_page_config(
     page_title="Monitor de Confiabilidad — Refrigeración Avícola",
@@ -193,6 +194,7 @@ if "rondas" not in st.session_state:
 
 st.session_state.setdefault("acceso_ok", False)
 st.session_state.setdefault("turno_autorizado", "")
+st.session_state.setdefault("ultimo_estado_nube", "")
 
 # --- COMPONENTE BIDIRECCIONAL DE FIRMA ---
 FIRMA_COMP_DIR = BASE_DIR / "firma_comp"
@@ -473,7 +475,27 @@ with tab_firmas:
         value=True,
     )
 
-# --- CONSOLIDADO ---
+# --- CONSOLIDADO Y DIAGNÓSTICO AUTOMÁTICO ---
+payload_diagnostico = {
+    "mt_poil": mt_poil,
+    "mt_pdis": mt_pdis,
+    "mt_oil_dif": mt_oil_dif,
+    "tb_cmd": tb_cmd,
+    "tb_fb": tb_fb,
+    "tb_pump": tb_pump,
+    "tb_dp": tb_dp,
+    "pl_tout": pl_tout,
+    "pl_sp": pl_sp,
+    "mt_psuc": mt_psuc,
+    "gly_usr_bar": gly_usr_bar,
+    "gly_int_bar": gly_int_bar,
+}
+
+try:
+    hallazgos_ronda = diagnosticar_ronda(payload_diagnostico)
+except Exception:
+    hallazgos_ronda = []
+
 resultados_aud = {
     "MOON-TECH LA": f"{mt_modo} | Prom {mt_curr} A (L1:{mt_l1}, L2:{mt_l2}, L3:{mt_l3}) | P_Suc {mt_psuc} (SP {mt_psuc_sp}) | Dif {mt_oil_dif} bar",
     "Tubos (Inundado)": f"ΔP {tb_dp} bar | P_Evap {tb_pevap} | ΔT {round(tb_tin - tb_tout, 2)} °C | Cmd {tb_cmd}% vs FB {tb_fb}% | Bomba {tb_pump_state} ({tb_pump} A)",
@@ -576,6 +598,10 @@ with tab_resumen:
         unsafe_allow_html=True,
     )
 
+    if hallazgos_ronda:
+        with st.expander(f"🩺 Diagnóstico automático ({len(hallazgos_ronda)} hallazgos)", expanded=True):
+            st.dataframe(pd.DataFrame(hallazgos_ronda), use_container_width=True, hide_index=True)
+
     st.markdown("### 📝 Reporte de Guardia (Hecho → Dato → Acción)")
     st.code(reporte_3_lineas, language="text")
 
@@ -597,7 +623,23 @@ with tab_resumen:
             "Supervisor": sup_nom or "-",
         }
         st.session_state.rondas = guardar_ronda_disco(nueva_ronda).to_dict("records")
-        st.toast(f"Ronda guardada en {HISTORIAL_CSV.name}")
+
+        payload_nube = {
+            **nueva_ronda,
+            **payload_diagnostico,
+            "hallazgos": hallazgos_ronda,
+        }
+        ok_nube, msg_nube = guardar_ronda_json(payload_nube)
+        st.session_state.ultimo_estado_nube = msg_nube
+        if ok_nube:
+            st.success(f"Guardado local + nube: {msg_nube}")
+            st.toast(f"Ronda guardada en disco y nube")
+        else:
+            st.warning(f"Guardado local OK, nube pendiente: {msg_nube}")
+            st.toast(f"Ronda guardada en {HISTORIAL_CSV.name}")
+
+    if st.session_state.ultimo_estado_nube:
+        st.caption(f"Último estado Supabase: {st.session_state.ultimo_estado_nube}")
 
     st.download_button(
         "📥 Descargar informe Word (.docx) con firmas",
@@ -624,6 +666,16 @@ with tab_resumen:
     }).set_index("Parámetro")
     with st.expander("📈 Comparativa Rápida", expanded=False):
         st.bar_chart(df_comp, use_container_width=True)
+
+    with st.expander("☁️ Historial y tendencias en Supabase", expanded=False):
+        df_nube = cargar_rondas_json()
+        if df_nube.empty:
+            st.info("Aún no hay rondas JSON en la nube o revisa la configuración en Secrets.")
+        else:
+            cols_tend = [c for c in ["mt_psuc", "pl_tout"] if c in df_nube.columns]
+            if cols_tend:
+                st.line_chart(df_nube[cols_tend], use_container_width=True)
+            st.dataframe(df_nube.head(20), use_container_width=True, hide_index=True)
 
     df_hist = cargar_historial()
     if not df_hist.empty:
